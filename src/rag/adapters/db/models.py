@@ -3,7 +3,17 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import BigInteger, DateTime, Enum, ForeignKey, String, Text, UniqueConstraint, func
+from sqlalchemy import (
+    BigInteger,
+    DateTime,
+    Enum,
+    ForeignKey,
+    SmallInteger,
+    String,
+    Text,
+    UniqueConstraint,
+    func,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from rag.adapters.db.base import Base
@@ -47,7 +57,32 @@ class Document(Base):
         ),
         default=DocumentStatus.QUEUED,
     )
+    title: Mapped[str | None] = mapped_column(Text)
+    doi: Mapped[str | None] = mapped_column(String(255))
+    arxiv_id: Mapped[str | None] = mapped_column(String(32))
+    year: Mapped[int | None] = mapped_column(SmallInteger)
+    page_count: Mapped[int | None]
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
+
+
+class Chunk(Base):
+    __tablename__ = "chunks"
+    # One chunk per position in a paper. Also serves "a document's chunks, in order"
+    # and the delete when a paper is re-chunked (document_id is the leading column).
+    __table_args__ = (UniqueConstraint("document_id", "ordinal"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    document_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("documents.id", ondelete="CASCADE"))
+    # Copied from the document so search (M3) can filter without a join.
+    collection_id: Mapped[uuid.UUID]
+    owner_id: Mapped[uuid.UUID]
+    ordinal: Mapped[int]
+    section: Mapped[str | None] = mapped_column(Text)
+    page_start: Mapped[int]
+    page_end: Mapped[int]
+    content: Mapped[str] = mapped_column(Text)
+    token_count: Mapped[int]
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

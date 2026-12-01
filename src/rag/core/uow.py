@@ -7,6 +7,7 @@ work is rolled back when the request ends.
 
 from typing import Protocol
 
+from rag.core.chunks import ChunkRepository
 from rag.core.collections import CollectionRepository
 from rag.core.documents import DocumentRepository
 
@@ -17,6 +18,9 @@ class UnitOfWork(Protocol):
 
     @property
     def documents(self) -> DocumentRepository: ...
+
+    @property
+    def chunks(self) -> ChunkRepository: ...
 
     async def commit(self) -> None: ...
 

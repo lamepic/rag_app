@@ -59,6 +59,17 @@ class S3BlobStore:
         except (BotoCoreError, ClientError) as exc:
             raise BlobStoreError(f"put {key!r} failed: {exc}") from exc
 
+    async def get(self, key: str) -> bytes:
+        def read() -> bytes:
+            # Both the request and reading the body block, so both run in the thread.
+            response = self._client.get_object(Bucket=self._bucket, Key=key)
+            return response["Body"].read()
+
+        try:
+            return await anyio.to_thread.run_sync(read)
+        except (BotoCoreError, ClientError) as exc:
+            raise BlobStoreError(f"get {key!r} failed: {exc}") from exc
+
     async def delete(self, key: str) -> None:
         delete = functools.partial(self._client.delete_object, Bucket=self._bucket, Key=key)
         try:

@@ -49,6 +49,7 @@ async def test_upload_returns_202_with_a_queued_document(
     assert body["filename"] == "paper.pdf"
     assert body["size_bytes"] == len(PDF)
     assert body["collection_id"] == collection_id
+    assert body["title"] is None  # not parsed yet
     assert "storage_key" not in body and "owner_id" not in body
     assert len(blobs.objects) == 1
 
