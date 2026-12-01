@@ -12,6 +12,10 @@ class BlobStore(Protocol):
         """Store `data` under `key`, replacing anything already there."""
         ...
 
+    async def get(self, key: str) -> bytes:
+        """The stored bytes. Raises BlobStoreError if the key is missing or the store fails."""
+        ...
+
     async def delete(self, key: str) -> None:
         """Remove `key`. Deleting a missing key is not an error."""
         ...

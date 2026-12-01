@@ -9,6 +9,7 @@ from botocore.exceptions import ClientError
 
 from rag.adapters.storage.s3 import S3BlobStore, create_s3_client
 from rag.config import Settings
+from rag.core.storage import BlobStoreError
 
 PDF_BYTES = b"%PDF-1.7\n% a tiny stand-in for a real paper\n"
 
@@ -46,3 +47,16 @@ async def test_delete_removes_the_object(settings: Settings, stored_key: str) ->
 async def test_delete_of_missing_key_is_not_an_error(settings: Settings) -> None:
     store = S3BlobStore(create_s3_client(settings), settings.storage_bucket)
     await store.delete(f"tests/{uuid.uuid4()}.pdf")
+
+
+async def test_get_returns_what_was_put(settings: Settings, stored_key: str) -> None:
+    store = S3BlobStore(create_s3_client(settings), settings.storage_bucket)
+    await store.put(stored_key, io.BytesIO(PDF_BYTES), content_type="application/pdf")
+
+    assert await store.get(stored_key) == PDF_BYTES
+
+
+async def test_get_of_missing_key_is_a_store_error(settings: Settings) -> None:
+    store = S3BlobStore(create_s3_client(settings), settings.storage_bucket)
+    with pytest.raises(BlobStoreError):
+        await store.get(f"tests/{uuid.uuid4()}.pdf")

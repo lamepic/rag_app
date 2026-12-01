@@ -45,6 +45,12 @@ class DocumentOut(BaseModel):
     filename: str
     size_bytes: int
     status: DocumentStatus
+    # Read off the paper by parsing; null until it has been parsed, or if not found.
+    title: str | None
+    doi: str | None
+    arxiv_id: str | None
+    year: int | None
+    page_count: int | None
     created_at: datetime
     updated_at: datetime
 

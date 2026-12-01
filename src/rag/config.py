@@ -26,6 +26,12 @@ class Settings(BaseSettings):
     storage_bucket: str = "papers"
     max_upload_bytes: int = 50 * 1024 * 1024
 
+    # Chunking. Token counts use the embedding model's tokenizer (cl100k_base for
+    # text-embedding-3-small), so a chunk's size is what the embedding API will see.
+    tokenizer_encoding: str = "cl100k_base"
+    chunk_max_tokens: int = 512
+    chunk_overlap_tokens: int = 64
+
     @property
     def _supabase_base(self) -> str:
         return str(self.supabase_url).rstrip("/")

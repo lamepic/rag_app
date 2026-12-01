@@ -12,6 +12,7 @@ dependencies = [
     "anyio>=4.16.0",
     "asyncpg>=0.32.0",
     "boto3>=1.44.9",
+    "docling>=2.155.0",
     "fastapi>=0.165.0",
     "httpx>=0.28.1",
     "pgvector>=0.5.1",
@@ -20,6 +21,9 @@ dependencies = [
     "python-multipart>=0.0.34",
     "sqlalchemy[asyncio]>=2.1.9",
     "structlog>=26.1.0",
+    "tiktoken>=0.14.0",
+    "torch>=2.15.0",
+    "torchvision>=0.29.2",
     "uvicorn[standard]>=0.54.0",
 ]
 
@@ -66,6 +70,12 @@ strict = true
 files = ["src", "tests"]
 plugins = ["pydantic.mypy"]
 
+[[tool.mypy.overrides]]
+# docling_core re-exports its types from docling_core.types.doc without marking them
+# as public, which strict mode rejects. Allow it for that package only.
+module = ["docling_core.*"]
+implicit_reexport = true
+
 # ---------------------------------------------------------------- pytest
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -84,3 +94,15 @@ branch = true
 [tool.coverage.report]
 show_missing = true
 skip_covered = true
+
+# ---------------------------------------------------------------- PyTorch (via Docling)
+# PyPI's Linux PyTorch wheels bundle CUDA (several GB of GPU libraries). We only run
+# on CPU, so take torch and torchvision from PyTorch's CPU-only index instead.
+[tool.uv.sources]
+torch = { index = "pytorch-cpu" }
+torchvision = { index = "pytorch-cpu" }
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true  # only for the packages listed above, never for anything else

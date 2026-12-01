@@ -6,13 +6,14 @@ so nothing outside this package ever sees SQLAlchemy.
 
 import uuid
 
-from sqlalchemy import select
+from sqlalchemy import delete, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from rag.adapters.db import models
+from rag.core.chunks import Chunk, ChunkDraft
 from rag.core.collections import Collection, CollectionNameTakenError
-from rag.core.documents import Document, DuplicateDocumentError
+from rag.core.documents import Document, DuplicateDocumentError, PaperMetadata
 
 
 def _violates(exc: IntegrityError, constraint: str) -> bool:
@@ -42,6 +43,26 @@ def _to_document(row: models.Document) -> Document:
         status=row.status,
         created_at=row.created_at,
         updated_at=row.updated_at,
+        title=row.title,
+        doi=row.doi,
+        arxiv_id=row.arxiv_id,
+        year=row.year,
+        page_count=row.page_count,
+    )
+
+
+def _to_chunk(row: models.Chunk) -> Chunk:
+    return Chunk(
+        id=row.id,
+        document_id=row.document_id,
+        collection_id=row.collection_id,
+        owner_id=row.owner_id,
+        ordinal=row.ordinal,
+        section=row.section,
+        page_start=row.page_start,
+        page_end=row.page_end,
+        content=row.content,
+        token_count=row.token_count,
     )
 
 
@@ -122,6 +143,10 @@ class SqlDocumentRepository:
         )
         return _to_document(row) if row else None
 
+    async def get_for_processing(self, document_id: uuid.UUID) -> Document | None:
+        row = await self._session.get(models.Document, document_id)
+        return _to_document(row) if row else None
+
     async def get_by_hash(self, collection_id: uuid.UUID, file_hash: str) -> Document | None:
         row = await self._session.scalar(
             select(models.Document).where(
@@ -143,3 +168,53 @@ class SqlDocumentRepository:
             .order_by(models.Document.created_at.desc(), models.Document.id)
         )
         return [_to_document(row) for row in rows]
+
+    async def record_parse(
+        self, document_id: uuid.UUID, *, metadata: PaperMetadata, page_count: int
+    ) -> None:
+        await self._session.execute(
+            update(models.Document)
+            .where(models.Document.id == document_id)
+            .values(
+                title=metadata.title,
+                doi=metadata.doi,
+                arxiv_id=metadata.arxiv_id,
+                year=metadata.year,
+                page_count=page_count,
+            )
+        )
+
+
+class SqlChunkRepository:
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
+
+    async def replace_for_document(self, document: Document, drafts: list[ChunkDraft]) -> None:
+        # Delete then insert, in the caller's transaction: other readers see the old
+        # chunks or the new ones, never a mix, and running it twice leaves one set.
+        await self._session.execute(
+            delete(models.Chunk).where(models.Chunk.document_id == document.id)
+        )
+        self._session.add_all(
+            models.Chunk(
+                document_id=document.id,
+                collection_id=document.collection_id,
+                owner_id=document.owner_id,
+                ordinal=draft.ordinal,
+                section=draft.section,
+                page_start=draft.page_start,
+                page_end=draft.page_end,
+                content=draft.content,
+                token_count=draft.token_count,
+            )
+            for draft in drafts
+        )
+        await self._session.flush()
+
+    async def list_for_document(self, document_id: uuid.UUID) -> list[Chunk]:
+        rows = await self._session.scalars(
+            select(models.Chunk)
+            .where(models.Chunk.document_id == document_id)
+            .order_by(models.Chunk.ordinal)
+        )
+        return [_to_chunk(row) for row in rows]

@@ -1,6 +1,6 @@
 # Developer commands. Run `make` or `make help` to list them.
 .DEFAULT_GOAL := help
-.PHONY: help install up down migrate dev run check fmt test test-unit cov
+.PHONY: help install up down migrate dev run ingest check fmt test test-unit cov
 
 APP := rag.main:create_app
 PORT ?= 8000
@@ -26,6 +26,9 @@ dev: up migrate run ## Start everything, migrate, then run the API with auto-rel
 
 run: ## Run the API with auto-reload (services must already be up)
 	uv run uvicorn $(APP) --factory --reload --port $(PORT)
+
+ingest: ## Parse and chunk one uploaded document: make ingest DOC=<document id>
+	uv run python -m rag.ingestion.cli $(DOC)
 
 check: ## Lint, type check, schema drift check and all tests: what CI runs (needs `make up`)
 	uv run ruff check .
